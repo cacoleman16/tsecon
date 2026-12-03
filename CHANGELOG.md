@@ -5,6 +5,12 @@ All notable changes to this project are documented here. The format follows
 pre-1.0 policy in [ROADMAP.md](ROADMAP.md) (minor = breaking allowed, patch =
 fixes) until 1.0, then strict [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The F-distribution upper tail `P(F(d1, d2) > x)` now has one owner, `tsecon_stats::f_sf`, beside `chi2_sf` (ROADMAP §5: one owner per shared capability). It replaces four private copies of the same incomplete-beta expression, in `tsecon-gmm` (the first-stage F), `tsecon-regime` (the STAR linearity battery), `tsecon-spectest` (White, Breusch-Pagan, Chow, Breusch-Godfrey, RESET) and `tsecon-var` (Granger causality). Each crate keeps its own error for a NaN statistic, and `tsecon-var` its own for invalid degrees of freedom, with the same messages as before. The expression is unchanged, so no p-value moved: 790 F statistics and p-values from the four crates' public APIs, many below `1e-50`, compared byte for byte before and after. The shared function validates the degrees of freedom, which three of the four copies did not, but every call site already guaranteed them. `tsecon_stats::f_cdf` is new. Both are pinned against `scipy.stats.f` in `fixtures/f_dist.json`, down to upper tails of `1e-200`, with every reference value audited against 60-digit mpmath when the fixture is generated.
+
 ## [0.11.0] - 2026-10-20
 
 ### Added

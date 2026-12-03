@@ -16,7 +16,7 @@
 
 use tsecon_hac::ols;
 
-use crate::common::{f_sf, ssr, validate};
+use crate::common::{f_test_pvalue, ssr, validate};
 use crate::error::SpecTestError;
 
 /// Outcome of a Chow structural-break test at a known split.
@@ -74,7 +74,7 @@ pub fn chow_test(y: &[f64], x_cols: &[Vec<f64>], split: usize) -> Result<ChowTes
     let df_num = k;
     let df_den = n - 2 * k;
     let fstat = ((ssr_pooled - ssr1 - ssr2) / df_num as f64) / ((ssr1 + ssr2) / df_den as f64);
-    let pvalue = f_sf(fstat, df_num as f64, df_den as f64)?;
+    let pvalue = f_test_pvalue(fstat, df_num as f64, df_den as f64)?;
 
     Ok(ChowTest {
         fstat,

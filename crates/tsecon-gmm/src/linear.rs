@@ -70,7 +70,7 @@
 
 use tsecon_hac::{newey_west_maxlags, ols, Kernel, SeType};
 use tsecon_linalg::faer::{Mat, MatRef};
-use tsecon_stats::{chi2_sf, special::beta_inc};
+use tsecon_stats::{chi2_sf, f_sf, StatsError};
 
 use crate::error::GmmError;
 use crate::matrix::{
@@ -700,32 +700,25 @@ fn same_column(a: &[f64], b: &[f64]) -> bool {
         .all(|(x, y)| (x - y).abs() <= SAME_COLUMN_RTOL * x.abs().max(y.abs()))
 }
 
-/// Upper-tail p-value `P(F(d1, d2) > x)` via the regularized incomplete beta
-/// function, `I_{d2/(d2 + d1 x)}(d2/2, d1/2)`.
-///
-/// Evaluating the upper tail directly (rather than `1 - cdf`) keeps the
-/// small p-values of a strong first stage accurate; this mirrors the helper
-/// in `tsecon-var::causality` and `tsecon-spectest::common`, which use the
-/// same expression against the same `tsecon-stats` special function.
+/// Upper-tail p-value `P(F(d1, d2) > x)` of a first-stage F: the shared
+/// [`tsecon_stats::f_sf`], which evaluates the upper tail directly so the
+/// small p-values of a strong first stage stay accurate, with its errors in
+/// this crate's terms.
 ///
 /// **NaN is an error, not a p-value of 1.** An earlier version folded NaN in
 /// with `x <= 0.0` and returned `Ok(1.0)` for both, so a broken statistic came
 /// back dressed as a confident "no evidence of a strong first stage". The
-/// three cases are now distinguished: `x <= 0.0` (including `-inf`) is a
-/// genuine `sf = 1`, `x = +inf` is a genuine `sf = 0`, and NaN is rejected.
-fn f_sf(x: f64, d1: f64, d2: f64) -> Result<f64, GmmError> {
-    if x.is_nan() {
-        return Err(GmmError::NonFinite {
+/// three cases are distinguished: `x <= 0.0` (including `-inf`) is a genuine
+/// `sf = 1`, `x = +inf` is a genuine `sf = 0`, and NaN is
+/// [`GmmError::NonFinite`]. Any other `tsecon-stats` error is
+/// [`GmmError::Stats`], as everywhere else in the crate.
+fn f_test_pvalue(x: f64, d1: f64, d2: f64) -> Result<f64, GmmError> {
+    f_sf(x, d1, d2).map_err(|e| match e {
+        StatsError::Domain { name: "x", .. } => GmmError::NonFinite {
             what: "first-stage F statistic (NaN has no p-value)",
-        });
-    }
-    if x <= 0.0 {
-        return Ok(1.0);
-    }
-    if x.is_infinite() {
-        return Ok(0.0);
-    }
-    Ok(beta_inc(d2 / 2.0, d1 / 2.0, d2 / (d2 + d1 * x))?)
+        },
+        e => GmmError::Stats(e),
+    })
 }
 
 /// The uncentered first-stage `R^2` above which the instruments are treated as
@@ -836,7 +829,7 @@ fn first_stage_f(x_cols: &[Vec<f64>], z_cols: &[Vec<f64>], n: usize) -> Vec<Firs
         if !fstat.is_finite() {
             continue;
         }
-        let Ok(pval) = f_sf(fstat, q as f64, dof_den as f64) else {
+        let Ok(pval) = f_test_pvalue(fstat, q as f64, dof_den as f64) else {
             continue;
         };
         out.push(FirstStageF {
@@ -1108,26 +1101,31 @@ mod tests {
         assert_eq!(same_column(&p, &q), same_column(&q, &p));
     }
 
-    /// `f_sf` must distinguish NaN from a genuinely non-positive statistic.
-    /// It used to fold both into `Ok(1.0)`, so a broken F came back dressed as
-    /// a confident "no evidence against a weak first stage".
+    /// The first-stage F p-value (`f_test_pvalue`, over the shared `f_sf`) must
+    /// distinguish NaN from a genuinely non-positive statistic. It used to fold
+    /// both into `Ok(1.0)`, so a broken F came back dressed as a confident "no
+    /// evidence against a weak first stage".
     #[test]
     fn f_sf_distinguishes_nan_from_a_zero_statistic() {
-        // A NaN statistic has no p-value.
-        assert!(matches!(
-            f_sf(f64::NAN, 2.0, 100.0),
-            Err(GmmError::NonFinite { .. })
-        ));
+        // A NaN statistic has no p-value, and says so in this crate's terms.
+        let nan = f_test_pvalue(f64::NAN, 2.0, 100.0);
+        assert!(matches!(nan, Err(GmmError::NonFinite { .. })), "{nan:?}");
+        assert_eq!(
+            nan.unwrap_err().to_string(),
+            "non-finite value (NaN or infinity) in first-stage F statistic (NaN has \
+             no p-value); GMM estimators do not skip missing values silently — clean \
+             the data first"
+        );
         // Genuinely non-positive statistics keep sf = 1.
         for x in [0.0_f64, -1.0, f64::NEG_INFINITY] {
-            assert_eq!(f_sf(x, 2.0, 100.0), Ok(1.0), "sf at x = {x}");
+            assert_eq!(f_test_pvalue(x, 2.0, 100.0), Ok(1.0), "sf at x = {x}");
         }
         // A statistic of +inf is a p-value of exactly 0, not 1.
-        assert_eq!(f_sf(f64::INFINITY, 2.0, 100.0), Ok(0.0));
+        assert_eq!(f_test_pvalue(f64::INFINITY, 2.0, 100.0), Ok(0.0));
         // And an ordinary value is a strictly interior probability that
         // decreases in the statistic.
-        let mid = f_sf(3.0, 2.0, 100.0).expect("finite");
-        let hi = f_sf(30.0, 2.0, 100.0).expect("finite");
+        let mid = f_test_pvalue(3.0, 2.0, 100.0).expect("finite");
+        let hi = f_test_pvalue(30.0, 2.0, 100.0).expect("finite");
         assert!(
             (0.0..1.0).contains(&mid) && hi > 0.0 && hi < mid,
             "{mid} {hi}"

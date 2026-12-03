@@ -1,14 +1,14 @@
 //! Shared plumbing: input validation, the OLS-backed auxiliary regression,
-//! and the F-distribution survival function.
+//! and the F p-value in this crate's error terms.
 //!
 //! The single owner of the OLS arithmetic is [`tsecon_hac::ols`]; this module
 //! only assembles designs, extracts residual sums of squares, and forms
 //! centered `R^2` values on top of that fit. Distribution tails come from
-//! [`tsecon_stats`] (chi-square) and the regularized incomplete beta function
-//! (F). Nothing here reimplements a solver.
+//! [`tsecon_stats`] ([`tsecon_stats::chi2_sf`] and [`tsecon_stats::f_sf`]).
+//! Nothing here reimplements a solver or a distribution.
 
 use tsecon_hac::{ols, OlsFit};
-use tsecon_stats::special::beta_inc;
+use tsecon_stats::{f_sf, StatsError};
 
 use crate::error::SpecTestError;
 
@@ -147,29 +147,17 @@ pub(crate) fn aux_regression(
     })
 }
 
-/// Survival function of the F distribution with `d1` numerator and `d2`
-/// denominator degrees of freedom,
-///
-/// ```text
-/// SF(x) = I_{d2 / (d2 + d1 x)}(d2 / 2, d1 / 2),
-/// ```
-///
-/// via the regularized incomplete beta function (Abramowitz & Stegun 1964,
-/// eq. 26.6.2 with the symmetry `I_x(a, b) = 1 - I_{1-x}(b, a)`). Evaluating
-/// the upper tail directly through `beta_inc` avoids the `1 - cdf`
-/// cancellation, so p-values of order `1e-8` keep full relative accuracy. This
-/// mirrors the private helper in `tsecon-var::causality`.
-pub(crate) fn f_sf(x: f64, d1: f64, d2: f64) -> Result<f64, SpecTestError> {
-    if x.is_nan() {
-        return Err(SpecTestError::NonFinite {
+/// Upper-tail p-value `P(F(d1, d2) > x)`: the shared
+/// [`tsecon_stats::f_sf`] (upper tail evaluated directly, so small p-values
+/// keep their relative accuracy) with its errors in this crate's terms. A NaN
+/// statistic is [`SpecTestError::NonFinite`], never a p-value of 1; any other
+/// `tsecon-stats` error is [`SpecTestError::Stats`], as everywhere else in
+/// the crate.
+pub(crate) fn f_test_pvalue(x: f64, d1: f64, d2: f64) -> Result<f64, SpecTestError> {
+    f_sf(x, d1, d2).map_err(|e| match e {
+        StatsError::Domain { name: "x", .. } => SpecTestError::NonFinite {
             what: "F statistic",
-        });
-    }
-    if x <= 0.0 {
-        return Ok(1.0);
-    }
-    if x == f64::INFINITY {
-        return Ok(0.0);
-    }
-    Ok(beta_inc(d2 / 2.0, d1 / 2.0, d2 / (d2 + d1 * x))?)
+        },
+        e => SpecTestError::Stats(e),
+    })
 }

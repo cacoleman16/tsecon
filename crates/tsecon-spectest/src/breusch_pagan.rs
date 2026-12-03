@@ -18,7 +18,7 @@
 use tsecon_hac::ols;
 use tsecon_stats::chi2_sf;
 
-use crate::common::{aux_regression, f_sf, has_constant, validate};
+use crate::common::{aux_regression, f_test_pvalue, has_constant, validate};
 use crate::error::SpecTestError;
 use crate::results::HetTest;
 
@@ -61,7 +61,7 @@ pub fn breusch_pagan_test(y: &[f64], x_cols: &[Vec<f64>]) -> Result<HetTest, Spe
     let f_df_num = k - 1;
     let f_df_den = n - k;
     let fstat = (ess / f_df_num as f64) / (af.ssr / f_df_den as f64);
-    let f_pvalue = f_sf(fstat, f_df_num as f64, f_df_den as f64)?;
+    let f_pvalue = f_test_pvalue(fstat, f_df_num as f64, f_df_den as f64)?;
 
     Ok(HetTest {
         statistic,
