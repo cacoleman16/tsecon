@@ -2,7 +2,7 @@
 
 use tsecon_linalg::faer::linalg::solvers::Solve;
 use tsecon_linalg::faer::{Mat, Side};
-use tsecon_stats::special::beta_inc;
+use tsecon_stats::{f_sf, StatsError};
 
 use crate::error::VarError;
 use crate::results::VarResults;
@@ -126,7 +126,19 @@ impl VarResults {
 
         let statistic = wald / nr as f64;
         let df_den = k * self.df_resid;
-        let pvalue = f_sf(statistic, nr as f64, df_den as f64)?;
+        // The shared F upper tail (evaluated directly, so small p-values keep
+        // their relative accuracy), with its errors in this crate's terms.
+        let pvalue = f_sf(statistic, nr as f64, df_den as f64).map_err(|e| match e {
+            StatsError::InvalidParameter { .. } => VarError::InvalidArgument {
+                what: "the F test has non-positive degrees of freedom, which means the \
+                       restricted model used up the whole sample; refit with fewer lags",
+            },
+            StatsError::Domain { name: "x", .. } => VarError::NonFinite {
+                what: "the F statistic",
+                at: None,
+            },
+            e => VarError::Stats(e),
+        })?;
         Ok(CausalityTest {
             statistic,
             pvalue,
@@ -134,38 +146,4 @@ impl VarResults {
             df_den,
         })
     }
-}
-
-/// Survival function of the F distribution with `d1`/`d2` numerator and
-/// denominator degrees of freedom,
-///
-/// ```text
-/// SF(x) = I_{d2 / (d2 + d1 x)}(d2 / 2, d1 / 2)
-/// ```
-///
-/// via the regularized incomplete beta function (Abramowitz & Stegun
-/// 1964, eq. 26.6.2 with the symmetry `I_x(a, b) = 1 - I_{1-x}(b, a)`).
-/// Evaluating the upper tail directly through `beta_inc` avoids the
-/// `1 - cdf` cancellation, so p-values of order `1e-8` keep full
-/// relative accuracy.
-pub(crate) fn f_sf(x: f64, d1: f64, d2: f64) -> Result<f64, VarError> {
-    if !d1.is_finite() || !d2.is_finite() || d1 <= 0.0 || d2 <= 0.0 {
-        return Err(VarError::InvalidArgument {
-            what: "the F test has non-positive degrees of freedom, which means the \
-                   restricted model used up the whole sample; refit with fewer lags",
-        });
-    }
-    if x.is_nan() {
-        return Err(VarError::NonFinite {
-            what: "the F statistic",
-            at: None,
-        });
-    }
-    if x <= 0.0 {
-        return Ok(1.0);
-    }
-    if x == f64::INFINITY {
-        return Ok(0.0);
-    }
-    Ok(beta_inc(d2 / 2.0, d1 / 2.0, d2 / (d2 + d1 * x))?)
 }

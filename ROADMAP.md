@@ -183,6 +183,7 @@ The completeness review found ~80–100 items claimed by two or more domains —
 | Quantile-regression solver (interior-point/ADMM, dependent-data inference, rearrangement) | foundations (00) | 03 (CAViaR), 04 (QVAR), 07 (quantile LP), 08 (MIDAS-QR), 09 |
 | Critical-value engine (response surfaces + on-demand simulation, cached & versioned) | foundations (00) | 01, 02, 04 |
 | Innovation-distribution zoo (t, GED, skew-t, Johnson SU, NIG, GH; densities/quantiles/samplers/score+CRPS hooks) | foundations (00) | 02, 03, 05, 09 |
+| Test-statistic p-values: the χ² and F tails (`chi2_sf`, `f_sf` in `tsecon-stats`), upper tail evaluated directly, a NaN statistic an error | foundations (00) | 01, 02, 03, 04, 06, 09, 12 |
 | Time-index / calendar / frequency / holiday engine; vintage data store | foundations (00) | 01, 08, 09, 11 |
 | Exogenous-regressor (covariate) contract: aligned ingestion, deterministic-terms builders, future-path/scenario interface for forecasting, leakage checks in backtesting | foundations (00) | every model module — 02 (ARIMAX/regARIMA, transfer functions), 03 (GARCH-X), 04 (VARX), 07 (LP controls), 08 (MIDAS, bridge equations), 10 (ML feature pipelines) |
 | Temporal disaggregation & benchmarking (Chow-Lin, Denton, ...) | foundations (00) | 08 (primary API), 01, 02 |

@@ -3,8 +3,8 @@
 //! Classical model-specification and diagnostic tests, every one built on an
 //! ordinary-least-squares regression fitted by the library's single OLS owner
 //! [`tsecon_hac::ols`]. This is the roadmap E9 crate. Distribution tails come
-//! from [`tsecon_stats`] (chi-square directly; the F tail via the regularized
-//! incomplete beta function), and the CUSUM recursion factors its expanding
+//! from [`tsecon_stats`] ([`tsecon_stats::chi2_sf`] and [`tsecon_stats::f_sf`]),
+//! and the CUSUM recursion factors its expanding
 //! windows with `faer` through `tsecon-linalg`. This crate reimplements none
 //! of them.
 //!

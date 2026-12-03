@@ -83,7 +83,7 @@ use crate::error::RegimeError;
 use crate::linsolve::{chol_solve, cholesky};
 use crate::setar::{build_design, ols_qr, Design};
 use tsecon_optim::{minimize, FnObjective, Method, NelderMeadOptions};
-use tsecon_stats::chi2_sf;
+use tsecon_stats::{chi2_sf, f_sf, StatsError};
 
 // ------------------------------------------------------------- constants
 
@@ -905,31 +905,10 @@ pub fn star(
 
 // ----------------------------------------------------------------- test
 
-/// F survival function via the regularized incomplete beta, evaluating
-/// the upper tail directly (`SF(x) = I_{d2/(d2 + d1 x)}(d2/2, d1/2)`) so
-/// small p-values keep relative accuracy. Mirrors
-/// `tsecon-spectest::common::f_sf`.
-fn f_sf(x: f64, d1: f64, d2: f64) -> Result<f64, RegimeError> {
-    if x.is_nan() {
-        return Err(RegimeError::NonFinite {
-            what: "an F statistic in the STAR linearity battery",
-        });
-    }
-    if x <= 0.0 {
-        return Ok(1.0);
-    }
-    if x == f64::INFINITY {
-        return Ok(0.0);
-    }
-    tsecon_stats::special::beta_inc(d2 / 2.0, d1 / 2.0, d2 / (d2 + d1 * x)).map_err(|_| {
-        RegimeError::NonFinite {
-            what: "the incomplete-beta evaluation of an F p-value",
-        }
-    })
-}
-
 /// Nested-OLS F statistic and p-value for dropping `r` columns:
-/// `((ssr_r - ssr_f)/r) / (ssr_f/df2)`.
+/// `((ssr_r - ssr_f)/r) / (ssr_f/df2)`, referred to `F(r, df2)` through the
+/// shared [`tsecon_stats::f_sf`] (upper tail evaluated directly, so small
+/// p-values keep their relative accuracy).
 fn nested_f(ssr_r: f64, ssr_f: f64, r: usize, df2: usize) -> Result<(f64, f64), RegimeError> {
     if df2 == 0 || ssr_f <= 0.0 || ssr_f.is_nan() {
         return Err(RegimeError::InsufficientData {
@@ -940,7 +919,14 @@ fn nested_f(ssr_r: f64, ssr_f: f64, r: usize, df2: usize) -> Result<(f64, f64), 
         });
     }
     let f = ((ssr_r - ssr_f).max(0.0) / r as f64) / (ssr_f / df2 as f64);
-    let p = f_sf(f, r as f64, df2 as f64)?;
+    let p = f_sf(f, r as f64, df2 as f64).map_err(|e| match e {
+        StatsError::Domain { name: "x", .. } => RegimeError::NonFinite {
+            what: "an F statistic in the STAR linearity battery",
+        },
+        _ => RegimeError::NonFinite {
+            what: "the incomplete-beta evaluation of an F p-value",
+        },
+    })?;
     Ok((f, p))
 }
 
