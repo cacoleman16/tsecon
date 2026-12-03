@@ -24,8 +24,8 @@ command needs the `--exclude tsecon-python` caveat described
 
 | Tier | Count | Command |
 |---|---|---|
-| Rust tests (total) | **2307 passed, 0 failed, 12 ignored** | `cargo test --workspace`, result lines summed |
-| — integration tests in `crates/*/tests/` | 1943 | |
+| Rust tests (total) | **2322 passed, 0 failed, 12 ignored** | `cargo test --workspace`, result lines summed |
+| — integration tests in `crates/*/tests/` | 1958 | |
 | — unit tests in `src/` (`#[cfg(test)]`) | 307 | |
 | — documentation tests | 57 | |
 | Python binding tests | **4068 passed, 0 failed, 1 skipped** in 466 s (a 4-core machine shared with a concurrent `cargo test`) with the full extras venv (statsmodels/arch/scikit-learn/linearmodels/matplotlib/mapie present; extras-gated files skip collection or at runtime without them) | `.venv/bin/python -m pytest bindings/python/tests -q` |
@@ -40,7 +40,7 @@ timing test, and one that emits a fixture snapshot), 2 are in `tsecon-panel`
 (the 600-replication post-double-selection coverage measurement); each
 `#[ignore]` states its reason.
 
-Of the 1955 integration tests — the 1943 that pass plus the 12 `#[ignore]`d —
+Of the 1970 integration tests — the 1958 that pass plus the 12 `#[ignore]`d —
 **478 are golden tests** and **848 are property tests**. The goldens live in
 98 `*golden*.rs` files across 40 crates (`golden.rs` in most, with additional
 per-surface files such as `engle_granger_golden.rs`, `irf_bands_golden.rs`,
@@ -711,7 +711,7 @@ across all binaries — cargo prints one per test target, not one total.
 ```sh
 cargo test --workspace --exclude tsecon-python > /tmp/rust.txt 2>&1
 grep "test result" /tmp/rust.txt | awk '{p+=$4; f+=$6} END {print p, "passed,", f, "failed"}'
-# 2307 passed, 0 failed
+# 2322 passed, 0 failed
 ```
 
 ### Build a release extension before timing anything
