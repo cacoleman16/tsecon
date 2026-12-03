@@ -16,7 +16,7 @@ around it.
 ## The state of the suite
 
 Every number in this section was produced by a command run on this working tree
-(Linux x86_64, CPython 3.11, **release** build of the extension for the Python
+(Linux x86_64, CPython 3.13, **release** build of the extension for the Python
 rows). The Rust total comes from a single `cargo test --workspace` run (dev
 profile), with the per-binary `test result:` lines summed; on macOS that same
 command needs the `--exclude tsecon-python` caveat described
@@ -28,7 +28,7 @@ command needs the `--exclude tsecon-python` caveat described
 | — integration tests in `crates/*/tests/` | 1943 | |
 | — unit tests in `src/` (`#[cfg(test)]`) | 307 | |
 | — documentation tests | 57 | |
-| Python binding tests | **4022 passed, 0 failed, 1 skipped** in 979 s (a 4-core machine shared with other jobs) with the full extras venv (statsmodels/arch/scikit-learn/linearmodels/matplotlib/mapie present; extras-gated files skip collection or at runtime without them) | `.venv/bin/python -m pytest bindings/python/tests -q` |
+| Python binding tests | **4068 passed, 0 failed, 1 skipped** in 466 s (a 4-core machine shared with a concurrent `cargo test`) with the full extras venv (statsmodels/arch/scikit-learn/linearmodels/matplotlib/mapie present; extras-gated files skip collection or at runtime without them) | `.venv/bin/python -m pytest bindings/python/tests -q` |
 | Crates | 44, **every one** with a `tests/` directory | |
 | Golden fixtures | 127 JSON files, produced by 108 Python generator scripts (plus two R scripts) | `fixtures/` |
 | Public Python functions | 215, **all 215** exercised through `tsecon.<name>(…)` in the binding suite | [Tier 4](#tier-4-python-binding-tests) shows the check |
