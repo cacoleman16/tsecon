@@ -68,6 +68,31 @@
 //!   `LR_cc = LR_uc + LR_ind ~ chi^2(2)`, and the Engle-Manganelli (2004)
 //!   dynamic quantile regression test `DQ ~ chi^2(k)`, with a teaching
 //!   verdict string.
+//! * [`scoring`] — proper scoring rules for univariate probabilistic
+//!   forecasts, all negatively oriented: the CRPS in closed form for the
+//!   normal, Student-t, logistic, Laplace and lognormal families
+//!   ([`crps_parametric`]), for normal mixtures ([`crps_mixture_normal`]) and
+//!   for finite ensembles with the `nrg` / `fair` / `pwm` estimators and
+//!   optional threshold weighting ([`crps_ensemble`]); the log score
+//!   ([`log_score_parametric`], [`log_score_mixture_normal`], and
+//!   [`log_score_ensemble`] through a Gaussian kernel density); the
+//!   quantile (pinball) score with monotone rearrangement
+//!   ([`quantile_score`]); and the interval score with Kupiec /
+//!   Christoffersen coverage tests ([`interval_score`]).
+//! * [`calibration`] — probability integral transforms ([`pit_parametric`],
+//!   [`pit_mixture_normal`], the randomised rank PIT [`pit_ensemble`]) and
+//!   [`pit_test`]: the histogram chi-squared, the Berkowitz (2001) LR on the
+//!   exact Gaussian AR(1) likelihood, and the Knüppel (2015) raw-moment test
+//!   (the exact null covariance at one step; for multi-step PITs the
+//!   equal-weighted-cosine long-run covariance with a fixed-b F reference).
+//! * [`multivariate_scores`] — the energy score ([`energy_score`]) and the
+//!   variogram score of order `p` ([`variogram_score`]) for joint and path
+//!   ensemble forecasts.
+//! * [`reliability`] — CORP reliability diagrams ([`reliability_diagram`]):
+//!   the pool-adjacent-violators recalibration curve, the exact
+//!   miscalibration / discrimination / uncertainty decomposition of the
+//!   Brier (or squared-error) score, and consistency bands with a
+//!   calibration test by resampling under the null.
 //!
 //! Inputs follow the library-wide missing-data policy: NaN or infinite
 //! values are a loud error, never silently skipped. All long-run variances
@@ -83,6 +108,7 @@
 pub mod accuracy;
 pub mod backtest;
 pub mod benchmarks;
+pub mod calibration;
 pub mod comparison;
 pub mod conformal;
 pub mod cw;
@@ -91,6 +117,9 @@ mod error;
 pub mod gw;
 mod hac;
 pub mod mcs;
+pub mod multivariate_scores;
+pub mod reliability;
+pub mod scoring;
 pub mod spa;
 pub mod theta;
 mod validate;
@@ -99,6 +128,10 @@ pub mod var_backtest;
 pub use accuracy::{mae, mape, mase, mdae, me, mse, rmse, rmsse, smape};
 pub use backtest::{Backtest, BacktestResult, Window};
 pub use benchmarks::{drift, historical_mean, naive, seasonal_naive, BenchmarkForecast};
+pub use calibration::{
+    pit_ensemble, pit_mixture_normal, pit_parametric, pit_test, PitTestOptions, PitTestResult,
+    PitTransform, PIT_CLIP,
+};
 pub use comparison::{AccuracyRow, CwPair, DmPair, ForecastComparison};
 pub use conformal::{
     aci, ar_forecast, conformal_quantile, enbpi, enbpi_cost, enbpi_online, split_conformal,
@@ -112,6 +145,15 @@ pub use error::ForecastError;
 pub use gw::{gw_test, gw_test_conditional, GwResult};
 pub use mcs::{
     model_confidence_set, model_confidence_set_with_indices, McsMethod, McsOptions, McsResult,
+};
+pub use multivariate_scores::{energy_score, variogram_score, MULTIVARIATE_WORK_BUDGET};
+pub use reliability::{
+    reliability_diagram, ReliabilityOptions, ReliabilityResult, RELIABILITY_BOOT_BUDGET,
+};
+pub use scoring::{
+    crps_ensemble, crps_mixture_normal, crps_parametric, interval_score, log_score_ensemble,
+    log_score_mixture_normal, log_score_parametric, quantile_score, EnsembleEstimator,
+    FamilyParams, IntervalScore, PredictiveFamily, QuantileScore, MIXTURE_PAIR_BUDGET,
 };
 pub use spa::{
     spa_test, spa_test_with_indices, stepm_test, stepm_test_with_indices, ResampleScheme,

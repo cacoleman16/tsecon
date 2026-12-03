@@ -1149,7 +1149,7 @@ simplex search does not. The LP-IV multipliers of
 
 ## When none of these fit
 
-Three more entry points that do not have their own symptom above but come up
+Four more entry points that do not have their own symptom above but come up
 often:
 
 - **"My series switches between regimes on its own"** (recession/expansion,
@@ -1168,7 +1168,16 @@ often:
   *conditional* GW test is still a roadmap item);
   [chapter 5 — the Diebold-Mariano test](guide/05-forecasting.md#is-the-difference-real-the-diebold-mariano-test).
 
+- **"My forecast is a distribution, a quantile set or a cloud of draws — is it
+  any good?"** → score it with a proper score (`crps` first, `log_score`
+  beside it; `quantile_score`, `interval_score`; `energy_score` and
+  `variogram_score` for joint or path forecasts), pass the per-outcome scores
+  to `gw_test` or `model_confidence_set` as losses, and check calibration with
+  `pit` + `pit_test` (read the Knüppel test at multi-step horizons) or
+  `reliability_diagram` for event probabilities;
+  [model card](reference/model-cards/probabilistic-evaluation.md).
+
 For the full method-by-method treatment with the math and the classic mistakes,
-every section above links into the [15-chapter guide](guide/README.md); for
+every section above links into the [16-chapter guide](guide/README.md); for
 worked, figure-rich examples on synthetic data, see the
 [gallery](examples/README.md).

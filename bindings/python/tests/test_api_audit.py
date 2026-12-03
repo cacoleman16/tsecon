@@ -154,6 +154,13 @@ CASES = {
     "variance_ratio": lambda: tsecon.variance_ratio(_rw(T), [2, 4]),
     # 0.11: `cov` / `param_uncertainty` are always returned.
     "var_forecast": lambda: tsecon.var_forecast(_var(T), param_uncertainty=True),
+    # Probabilistic-forecast evaluation: the dict-returning entry points.
+    "quantile_score": lambda: tsecon.quantile_score(_ar1(T), np.column_stack([_ar1(T, 1) - 1, _ar1(T, 1) + 1]), np.array([0.1, 0.9])),
+    "interval_score": lambda: tsecon.interval_score(_ar1(T), _ar1(T, 1) - 2, _ar1(T, 1) + 2, 0.1),
+    "pit_test": lambda: tsecon.pit_test(tsecon.pit(_ar1(T), 0.0, 1.2), horizon=3),
+    "reliability_diagram": lambda: tsecon.reliability_diagram(
+        np.linspace(0.05, 0.95, T), (np.random.default_rng(0).uniform(size=T) < np.linspace(0.05, 0.95, T)).astype(float), n_boot=50
+    ),
 }
 
 

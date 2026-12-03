@@ -30,8 +30,8 @@ command needs the `--exclude tsecon-python` caveat described
 | — documentation tests | 57 | |
 | Python binding tests | **4022 passed, 0 failed, 1 skipped** in 979 s (a 4-core machine shared with other jobs) with the full extras venv (statsmodels/arch/scikit-learn/linearmodels/matplotlib/mapie present; extras-gated files skip collection or at runtime without them) | `.venv/bin/python -m pytest bindings/python/tests -q` |
 | Crates | 44, **every one** with a `tests/` directory | |
-| Golden fixtures | 126 JSON files, produced by 107 Python generator scripts (plus two R scripts) | `fixtures/` |
-| Public Python functions | 206, **all 206** exercised through `tsecon.<name>(…)` in the binding suite | [Tier 4](#tier-4-python-binding-tests) shows the check |
+| Golden fixtures | 127 JSON files, produced by 108 Python generator scripts (plus two R scripts) | `fixtures/` |
+| Public Python functions | 215, **all 215** exercised through `tsecon.<name>(…)` in the binding suite | [Tier 4](#tier-4-python-binding-tests) shows the check |
 
 Of the 12 ignored tests, 9 are in `tsecon-var` (four stored-bit-pattern
 fingerprints that are platform-specific, three release-only Monte Carlo runs, one
@@ -41,11 +41,11 @@ timing test, and one that emits a fixture snapshot), 2 are in `tsecon-panel`
 `#[ignore]` states its reason.
 
 Of the 1955 integration tests — the 1943 that pass plus the 12 `#[ignore]`d —
-**469 are golden tests** and **842 are property tests**. The goldens live in
-97 `*golden*.rs` files across 40 crates (`golden.rs` in most, with additional
+**478 are golden tests** and **848 are property tests**. The goldens live in
+98 `*golden*.rs` files across 40 crates (`golden.rs` in most, with additional
 per-surface files such as `engle_granger_golden.rs`, `irf_bands_golden.rs`,
 `proxy_bands_golden.rs`, `ou_golden.rs`, and `star_golden.rs`); the property
-tests live in 77 `*propert*.rs` files across 40 crates. The remainder are
+tests live in 78 `*propert*.rs` files across 40 crates. The remainder are
 validation (127 tests in 12 `*validation*.rs` files), cross-check, and
 reproducibility suites described below.
 
@@ -278,7 +278,7 @@ cannot cover:
   direction too: a Python moment function that raises must propagate its
   message back out through the Rust Nelder-Mead driver
   (`match="boom from the Python moment function"`).
-- **Surface completeness.** The module exports 206 public callables. This is
+- **Surface completeness.** The module exports 215 public callables. This is
   checked by running the check, not by asserting the answer:
 
   ```sh
@@ -288,7 +288,7 @@ cannot cover:
   txt = ''.join(p.read_text() for p in pathlib.Path('bindings/python/tests').glob('*.py'))
   print(len(fns), sorted(f for f in fns if not re.search(rf'tsecon\.{f}\s*\(', txt)))
   "
-  # 206 []
+  # 215 []
   ```
 
   The honest output of this check was not always empty, and the history is
@@ -825,7 +825,7 @@ discover.
   `glp_sw_panel.csv`, `hamilton_gnp.csv`, `sunspots_tong.csv`, all under
   `fixtures/`), so every one of them is reproduced offline and cannot break on
   a provider's URL change.
-- **Benchmarks compare 25 of 206 functions.** The parity gate covers the unit-root
+- **Benchmarks compare 25 of 215 functions.** The parity gate covers the unit-root
   tests, the diagnostics, VAR and its IRF/FEVD/Granger, Johansen, the filters,
   the spectra, ridge/elastic-net, and the GARCH family — a broad spot check, not a
   library-wide cross-library audit — that job belongs to the fixtures.

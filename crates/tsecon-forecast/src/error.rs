@@ -305,6 +305,21 @@ pub enum ForecastError {
         /// The base forecaster's own error message.
         message: String,
     },
+    /// An argument of a probabilistic-scoring or calibration routine
+    /// (`crps`, `log_score`, `quantile_score`, `interval_score`, `pit`,
+    /// `pit_test`, `energy_score`, `variogram_score`,
+    /// `reliability_diagram`) violates its constraint.
+    InvalidScoringParam {
+        /// Which routine rejected the argument.
+        what: &'static str,
+        /// The offending parameter name (its Python keyword).
+        name: &'static str,
+        /// The offending value, rendered.
+        value: String,
+        /// Human-readable statement of the violated constraint, and what
+        /// to do instead.
+        requirement: String,
+    },
     /// An argument of a multiple-comparison procedure (`spa_test`,
     /// `model_confidence_set`, `stepm_test`) violates its constraint.
     InvalidMultipleComparisonParam {
@@ -746,6 +761,12 @@ impl fmt::Display for ForecastError {
                 "resamples[{rep}] is invalid: {detail}; every explicit \
                  resample must hold exactly n indices, each in 0..n"
             ),
+            ForecastError::InvalidScoringParam {
+                what,
+                name,
+                value,
+                requirement,
+            } => write!(f, "{what}: {name} = {value} is invalid: {requirement}"),
             ForecastError::Bootstrap(e) => write!(f, "bootstrap error: {e}"),
             ForecastError::Stats(e) => write!(f, "distribution error: {e}"),
             ForecastError::Hac(e) => write!(f, "long-run-variance error: {e}"),

@@ -263,38 +263,52 @@ fn xlogy(count: usize, p: f64) -> f64 {
     }
 }
 
-/// The shared battery on a validated hit sequence.
-fn backtest_battery(
-    hits: &[f64],
-    var_forecasts: Option<&[f64]>,
-    alpha: f64,
-    dq_lags: usize,
-) -> Result<VarBacktestResult, ForecastError> {
-    if !(alpha > 0.0 && alpha < 1.0) {
-        return Err(ForecastError::InvalidAlpha { value: alpha });
-    }
-    let n = hits.len();
-    // Enough observations for the DQ regression: dq_lags presample rows
-    // plus at least k + 1 usable rows, k = constant + lags (+ VaR).
-    let k = 1 + dq_lags + usize::from(var_forecasts.is_some());
-    let needed = dq_lags + k + 1;
-    if dq_lags == 0 || n < needed {
-        return Err(ForecastError::InvalidDqLags {
-            lags: dq_lags,
-            n,
-            needed,
-        });
-    }
+/// Kupiec (1995) and Christoffersen (1998) coverage statistics on a
+/// validated 0/1 hit sequence of length `n >= 2`, at nominal violation rate
+/// `alpha`.
+///
+/// Shared by the VaR battery ([`var_backtest_hits`]) and the interval-score
+/// coverage tests (`crate::scoring::interval_score`), so the two can never
+/// disagree on the same hit sequence. Unlike the battery, this helper does
+/// not refuse a sequence with no violations or only violations: with the
+/// `0 * ln(0) = 0` convention both likelihood ratios stay finite there
+/// (`LR_uc` is then its continuity limit `-2 n ln(1 - alpha)`, and `LR_ind`
+/// is `0`), which is what an interval-coverage report wants. The battery
+/// keeps its own explicit refusals in front of the call.
+pub(crate) struct MarkovCoverage {
+    /// Number of violations.
+    pub(crate) n1: usize,
+    /// Kupiec unconditional-coverage LR.
+    pub(crate) lr_uc: f64,
+    /// Its chi-squared(1) p-value.
+    pub(crate) p_uc: f64,
+    /// Transition count no-hit to no-hit.
+    pub(crate) n00: usize,
+    /// Transition count no-hit to hit.
+    pub(crate) n01: usize,
+    /// Transition count hit to no-hit.
+    pub(crate) n10: usize,
+    /// Transition count hit to hit.
+    pub(crate) n11: usize,
+    /// Estimated `P(hit_t | no hit_{t-1})`.
+    pub(crate) pi01: f64,
+    /// Estimated `P(hit_t | hit_{t-1})`.
+    pub(crate) pi11: f64,
+    /// Christoffersen independence LR.
+    pub(crate) lr_ind: f64,
+    /// Its chi-squared(1) p-value.
+    pub(crate) p_ind: f64,
+    /// Conditional-coverage LR, `lr_uc + lr_ind`.
+    pub(crate) lr_cc: f64,
+    /// Its chi-squared(2) p-value.
+    pub(crate) p_cc: f64,
+}
 
+/// See [`MarkovCoverage`].
+pub(crate) fn markov_coverage(hits: &[f64], alpha: f64) -> Result<MarkovCoverage, ForecastError> {
+    let n = hits.len();
     let n1 = hits.iter().filter(|&&h| h == 1.0).count();
     let n0 = n - n1;
-    if n1 == 0 {
-        return Err(ForecastError::NoViolations { n, alpha });
-    }
-    if n0 == 0 {
-        return Err(ForecastError::AllViolations { n, alpha });
-    }
-
     // ---- Kupiec (1995) proportion-of-failures LR ---------------------
     let pi_hat = n1 as f64 / n as f64;
     let ll_null = xlogy(n0, 1.0 - alpha) + xlogy(n1, alpha);
@@ -331,6 +345,71 @@ fn backtest_battery(
     let p_ind = chi2_sf(lr_ind, 1.0)?;
     let lr_cc = lr_uc + lr_ind;
     let p_cc = chi2_sf(lr_cc, 2.0)?;
+    Ok(MarkovCoverage {
+        n1,
+        lr_uc,
+        p_uc,
+        n00,
+        n01,
+        n10,
+        n11,
+        pi01,
+        pi11,
+        lr_ind,
+        p_ind,
+        lr_cc,
+        p_cc,
+    })
+}
+
+/// The shared battery on a validated hit sequence.
+fn backtest_battery(
+    hits: &[f64],
+    var_forecasts: Option<&[f64]>,
+    alpha: f64,
+    dq_lags: usize,
+) -> Result<VarBacktestResult, ForecastError> {
+    if !(alpha > 0.0 && alpha < 1.0) {
+        return Err(ForecastError::InvalidAlpha { value: alpha });
+    }
+    let n = hits.len();
+    // Enough observations for the DQ regression: dq_lags presample rows
+    // plus at least k + 1 usable rows, k = constant + lags (+ VaR).
+    let k = 1 + dq_lags + usize::from(var_forecasts.is_some());
+    let needed = dq_lags + k + 1;
+    if dq_lags == 0 || n < needed {
+        return Err(ForecastError::InvalidDqLags {
+            lags: dq_lags,
+            n,
+            needed,
+        });
+    }
+
+    let n1 = hits.iter().filter(|&&h| h == 1.0).count();
+    let n0 = n - n1;
+    if n1 == 0 {
+        return Err(ForecastError::NoViolations { n, alpha });
+    }
+    if n0 == 0 {
+        return Err(ForecastError::AllViolations { n, alpha });
+    }
+
+    let MarkovCoverage {
+        lr_uc,
+        p_uc,
+        n00,
+        n01,
+        n10,
+        n11,
+        pi01,
+        pi11,
+        lr_ind,
+        p_ind,
+        lr_cc,
+        p_cc,
+        ..
+    } = markov_coverage(hits, alpha)?;
+    let pi_hat = n1 as f64 / n as f64;
 
     // ---- Engle-Manganelli (2004) dynamic quantile --------------------
     // Regress Hit_t = hit_t - alpha on x_t = [1, Hit_{t-1..t-L}, VaR_t]

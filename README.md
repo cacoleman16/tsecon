@@ -61,7 +61,7 @@ Verify what you got:
 ```python
 import tsecon
 print(tsecon.__version__)                                       # 0.11.0
-print(sum(callable(getattr(tsecon, n)) for n in dir(tsecon)     # 206
+print(sum(callable(getattr(tsecon, n)) for n in dir(tsecon)     # 215
           if not n.startswith("_")))
 ```
 
@@ -106,7 +106,7 @@ The **[Quickstart](docs/quickstart.md)** and the symptom-driven
   get routed to the right function.
 - **[Model cards & API reference](docs/reference/README.md)** — the
   assumptions, defaults, failure modes, and validation target of every
-  estimator, plus the full 206-function reference.
+  estimator, plus the full 215-function reference.
 - **[Migration guides](docs/migration/from-statsmodels.md)** — from
   statsmodels, R, and Stata, with a Rosetta glossary.
 - **[Gallery](docs/examples/README.md)** — worked figures in a professional
@@ -117,7 +117,7 @@ mkdocs serve`.
 
 ## What's inside
 
-206 functions callable from Python today: diagnostics, unit-root and
+215 functions callable from Python today: diagnostics, unit-root and
 specification tests (White/Breusch-Pagan, RESET, Chow, CUSUM); STL/MSTL
 seasonal decomposition and automatic ARIMA order selection; ARIMA, GARCH, and
 GAS score-driven volatility; VAR/SVAR with sign-restricted identification,
@@ -128,11 +128,13 @@ predictive regressions; the heterogeneous-panel trio (mean-group, CCE-MG,
 PMG); DFM nowcasting (two-step and one-step MLE) with a ragged edge and a news
 decomposition; MIDAS; realized volatility; extreme-value tails and copulas;
 the Nelson-Siegel term structure; conformal forecast intervals; forecast
-backtesting; and leakage-safe machine learning.
+backtesting; proper scoring rules and calibration tests for density, quantile
+and ensemble forecasts (CRPS, log, energy and variogram scores, PIT tests,
+CORP reliability diagrams); and leakage-safe machine learning.
 
 ## Architecture
 
-- **Rust core, Python API.** 43 workspace crates behind PyO3/`abi3` bindings;
+- **Rust core, Python API.** 44 domain crates behind one PyO3/`abi3` bindings crate;
   a single self-contained wheel with no heavy runtime dependencies.
 - **Validation-gated.** Nothing lands without a golden target — a reference
   value, a documented formula, or a Monte-Carlo size/power check. Reference

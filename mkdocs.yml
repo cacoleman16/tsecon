@@ -129,6 +129,7 @@ nav:
           - GMM: reference/model-cards/gmm.md
           - Cointegration & regimes: reference/model-cards/cointegration-regime.md
           - Forecasting: reference/model-cards/forecasting.md
+          - Probabilistic forecast evaluation: reference/model-cards/probabilistic-evaluation.md
           - Machine learning: reference/model-cards/machine-learning.md
           - ML — kernel methods: reference/model-cards/ml-kernel.md
           - ML — structured penalties & post-selection: reference/model-cards/ml-structured.md
