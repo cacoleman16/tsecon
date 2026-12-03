@@ -1111,7 +1111,7 @@ mod tests {
         let nan = f_test_pvalue(f64::NAN, 2.0, 100.0);
         assert!(matches!(nan, Err(GmmError::NonFinite { .. })), "{nan:?}");
         assert_eq!(
-            nan.unwrap_err().to_string(),
+            nan.expect_err("NaN statistic").to_string(),
             "non-finite value (NaN or infinity) in first-stage F statistic (NaN has \
              no p-value); GMM estimators do not skip missing values silently — clean \
              the data first"
