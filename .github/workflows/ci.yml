@@ -205,7 +205,13 @@ jobs:
   abi3:
     name: abi3 wheel runs on Python ${{ matrix.python-version }}
     needs: rust
-    runs-on: ubuntu-latest
+    # Pinned, not ubuntu-latest: once ubuntu-latest became Ubuntu 26.04,
+    # actions/setup-python publishes no CPython 3.9 build for that image
+    # ("The version '3.9' with architecture 'x64' was not found for Ubuntu
+    # 26.04"), so the oldest-interpreter leg could not start. 3.9.25 is still
+    # published for 24.04. Revisit when the 3.9 floor in pyproject is raised
+    # (3.9 reached end of life in October 2025) or when 24.04 runners retire.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
