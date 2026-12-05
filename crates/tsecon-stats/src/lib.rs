@@ -15,8 +15,9 @@
 //!   [`Normal`], [`StudentT`], [`Ged`] (scipy `gennorm` parameterization),
 //!   [`HansenSkewT`] (Hansen 1994, unit variance by construction),
 //!   unit-variance [`Standardized`] wrappers for GARCH innovations, and
-//!   [`ChiSquared`] plus the [`chi2_cdf`]/[`chi2_sf`] p-value helpers for
-//!   the diagnostics crate.
+//!   [`ChiSquared`] plus the [`chi2_cdf`]/[`chi2_sf`] and [`f_cdf`]/[`f_sf`]
+//!   p-value helpers, which the diagnostics and testing crates share rather
+//!   than re-deriving (one owner per capability, ROADMAP §5).
 //!
 //! Sampling composes through
 //! [`ContinuousDist::sample_from_uniform`] (inverse transform), so the crate
@@ -35,7 +36,7 @@ pub mod simultaneous;
 pub mod special;
 
 pub use dist::{
-    chi2_cdf, chi2_sf, ChiSquared, ContinuousDist, Ged, HansenSkewT, Normal, Standardized,
-    StdNormal, StudentT,
+    chi2_cdf, chi2_sf, f_cdf, f_sf, ChiSquared, ContinuousDist, Ged, HansenSkewT, Normal,
+    Standardized, StdNormal, StudentT,
 };
 pub use error::StatsError;

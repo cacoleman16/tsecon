@@ -17,7 +17,7 @@
 use tsecon_hac::ols;
 
 use crate::breusch_godfrey::{breusch_godfrey_exceeded_budget, breusch_godfrey_max_nlags};
-use crate::common::{f_sf, fitted, ssr, validate};
+use crate::common::{f_test_pvalue, fitted, ssr, validate};
 use crate::error::SpecTestError;
 use crate::results::FTest;
 
@@ -106,7 +106,7 @@ pub fn reset_test(
     let df_num = q;
     let df_den = n - p;
     let fstat = ((ssr_r - ssr_u) / df_num as f64) / (ssr_u / df_den as f64);
-    let pvalue = f_sf(fstat, df_num as f64, df_den as f64)?;
+    let pvalue = f_test_pvalue(fstat, df_num as f64, df_den as f64)?;
 
     Ok(FTest {
         fstat,

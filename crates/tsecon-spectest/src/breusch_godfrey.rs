@@ -53,7 +53,7 @@
 use tsecon_hac::ols;
 use tsecon_stats::chi2_sf;
 
-use crate::common::{f_sf, has_constant, pow2_normalized, ssr, validate};
+use crate::common::{f_test_pvalue, has_constant, pow2_normalized, ssr, validate};
 use crate::error::SpecTestError;
 
 /// The statsmodels default order of the Breusch-Godfrey test,
@@ -325,7 +325,7 @@ pub fn breusch_godfrey_test(
 
     let f_df_den = n - k_aux;
     let fstat = ((ssr_r - ssr_u) / p as f64) / (ssr_u / f_df_den as f64);
-    let f_pvalue = f_sf(fstat, p as f64, f_df_den as f64)?;
+    let f_pvalue = f_test_pvalue(fstat, p as f64, f_df_den as f64)?;
 
     Ok(BreuschGodfreyTest {
         statistic,

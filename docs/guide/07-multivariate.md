@@ -107,20 +107,21 @@ $$
 
 They disagree *by design*. BIC's penalty grows with $T$, so it is **consistent** — with enough data it finds the true order if one exists — and in practice it picks small models. AIC's fixed penalty makes it **efficient** for prediction but prone to overselecting; Hannan-Quinn (HQ) sits between. On real quarterly macro data it is completely routine for AIC to say 4, HQ to say 2, and BIC to say 1.
 
-What to do about it, honestly: fit the candidates, and let the *purpose* break ties. For forecasting, BIC's parsimony usually wins. For impulse-response analysis, the asymmetry runs the other way — omitted lags distort the IRF's shape at every horizon, while extra lags merely widen its error bands — so practice (following Kilian and Lütkepohl 2017) leans toward AIC or HQ, then verifies that the residuals are serially uncorrelated (`tsecon.ljung_box` equation by equation is a serviceable check today; the multivariate portmanteau test is on the module roadmap).
+What to do about it, honestly: fit the candidates, and let the *purpose* break ties. For forecasting, BIC's parsimony usually wins. For impulse-response analysis, the asymmetry runs the other way — omitted lags distort the IRF's shape at every horizon, while extra lags merely widen its error bands — so practice (following Kilian and Lütkepohl 2017) leans toward AIC or HQ, then verifies that the residuals are serially uncorrelated, jointly across every equation, with the multivariate Portmanteau test in `tsecon.var_diagnostics` (see [Residual diagnostics and lag order in one call each](#residual-diagnostics-and-lag-order-in-one-call-each) below).
 
 ```python
 # Candidates must see the SAME estimation sample: fitting VAR(p) consumes p
-# initial rows, so trim each candidate's input to a common effective sample.
-p_max = 8
-for p in range(1, p_max + 1):
-    rp = tsecon.var_fit(data[p_max - p:], lags=p)
-    print(p, round(rp["aic"], 4), round(rp["bic"], 4), round(rp["hqic"], 4))
-# On this clean simulated VAR(1), all three criteria agree on p = 1
-# (AIC -1.71 at p=1 vs -1.70 at p=2). Real data will not be so kind.
+# initial rows. var_select_order drops the same max_lags presample rows for
+# every candidate, so the criteria columns are comparable.
+sel = tsecon.var_select_order(data, max_lags=8)
+sel["aic"], sel["bic"], sel["hqic"]   # (1, 1, 1): the selected orders
+sel["candidates"]                     # [0, 1, ..., 8]
+np.round(sel["aic_values"], 2)        # -1.71 at p=1 vs -1.70 at p=2
+# On this clean simulated VAR(1), all three criteria agree on p = 1.
+# Real data will not be so kind.
 ```
 
-> **⚠ Common mistake.** Comparing criteria across *different* effective samples. `var_fit(data, lags=2)` uses two fewer observations than `var_fit(data, lags=1)`, and information criteria computed on different data are not comparable — the ranking can flip on nothing but the sample shift. Trim to a common sample as above (this convention, from Lütkepohl 2005, section 4.3, is what statsmodels' `select_order` does, and what tsecon's Rust-side `select_order` implements — see the end of this chapter).
+> **⚠ Common mistake.** Comparing criteria across *different* effective samples. `var_fit(data, lags=2)` uses two fewer observations than `var_fit(data, lags=1)`, and information criteria computed on different data are not comparable — the ranking can flip on nothing but the sample shift. `var_select_order` trims to a common sample for you (the convention of Lütkepohl 2005, section 4.3, which statsmodels' `select_order` also follows). If you compare `var_fit` results yourself, fit each candidate on `data[p_max - p:]`; that reproduces `var_select_order`'s values exactly.
 
 ## Granger causality: prediction, not causation
 

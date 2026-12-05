@@ -4,7 +4,9 @@
 //! distribution used as a model innovation or for diagnostics p-values:
 //! [`StdNormal`], [`Normal`], [`StudentT`], [`Ged`], [`HansenSkewT`],
 //! [`ChiSquared`], and the unit-variance [`Standardized`] wrappers used for
-//! GARCH innovations.
+//! GARCH innovations. The chi-squared and F test p-values are also offered as
+//! free functions ([`chi2_cdf`]/[`chi2_sf`], [`f_cdf`]/[`f_sf`]) that return
+//! `Result`, so a NaN statistic is an error rather than a NaN p-value.
 //!
 //! # NaN policy
 //!
@@ -16,6 +18,7 @@
 //! `Result` because `u` outside `(0, 1)` is a domain error.
 
 mod chi_squared;
+mod fisher_f;
 mod ged;
 mod hansen;
 mod normal;
@@ -23,6 +26,7 @@ mod standardized;
 mod student_t;
 
 pub use chi_squared::{chi2_cdf, chi2_sf, ChiSquared};
+pub use fisher_f::{f_cdf, f_sf};
 pub use ged::Ged;
 pub use hansen::HansenSkewT;
 pub use normal::{Normal, StdNormal};
