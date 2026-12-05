@@ -24,13 +24,13 @@ command needs the `--exclude tsecon-python` caveat described
 
 | Tier | Count | Command |
 |---|---|---|
-| Rust tests (total) | **2322 passed, 0 failed, 12 ignored** | `cargo test --workspace`, result lines summed |
-| — integration tests in `crates/*/tests/` | 1958 | |
+| Rust tests (total) | **2331 passed, 0 failed, 12 ignored** | `cargo test --workspace`, result lines summed |
+| — integration tests in `crates/*/tests/` | 1966 | |
 | — unit tests in `src/` (`#[cfg(test)]`) | 307 | |
 | — documentation tests | 57 | |
 | Python binding tests | **4068 passed, 0 failed, 1 skipped** in 466 s (a 4-core machine shared with a concurrent `cargo test`) with the full extras venv (statsmodels/arch/scikit-learn/linearmodels/matplotlib/mapie present; extras-gated files skip collection or at runtime without them) | `.venv/bin/python -m pytest bindings/python/tests -q` |
 | Crates | 44, **every one** with a `tests/` directory | |
-| Golden fixtures | 127 JSON files, produced by 108 Python generator scripts (plus two R scripts) | `fixtures/` |
+| Golden fixtures | 128 JSON files, produced by 109 Python generator scripts (plus two R scripts) | `fixtures/` |
 | Public Python functions | 215, **all 215** exercised through `tsecon.<name>(…)` in the binding suite | [Tier 4](#tier-4-python-binding-tests) shows the check |
 
 Of the 12 ignored tests, 9 are in `tsecon-var` (four stored-bit-pattern
@@ -40,9 +40,9 @@ timing test, and one that emits a fixture snapshot), 2 are in `tsecon-panel`
 (the 600-replication post-double-selection coverage measurement); each
 `#[ignore]` states its reason.
 
-Of the 1970 integration tests — the 1958 that pass plus the 12 `#[ignore]`d —
-**478 are golden tests** and **848 are property tests**. The goldens live in
-98 `*golden*.rs` files across 40 crates (`golden.rs` in most, with additional
+Of the 1978 integration tests — the 1966 that pass plus the 12 `#[ignore]`d —
+**486 are golden tests** and **848 are property tests**. The goldens live in
+99 `*golden*.rs` files across 40 crates (`golden.rs` in most, with additional
 per-surface files such as `engle_granger_golden.rs`, `irf_bands_golden.rs`,
 `proxy_bands_golden.rs`, `ou_golden.rs`, and `star_golden.rs`); the property
 tests live in 78 `*propert*.rs` files across 40 crates. The remainder are
@@ -711,7 +711,7 @@ across all binaries — cargo prints one per test target, not one total.
 ```sh
 cargo test --workspace --exclude tsecon-python > /tmp/rust.txt 2>&1
 grep "test result" /tmp/rust.txt | awk '{p+=$4; f+=$6} END {print p, "passed,", f, "failed"}'
-# 2322 passed, 0 failed
+# 2331 passed, 0 failed
 ```
 
 ### Build a release extension before timing anything
