@@ -28,7 +28,7 @@ install and see how much is on the shelf:
 ```python
 import tsecon
 print(tsecon.__version__)                                       # 0.8.0
-print(sum(callable(getattr(tsecon, n)) for n in dir(tsecon)     # 206
+print(sum(callable(getattr(tsecon, n)) for n in dir(tsecon)     # 215
           if not n.startswith("_")))
 ```
 
@@ -89,7 +89,7 @@ indices.
 
 ## The API at a glance
 
-The 206 functions, grouped by the task they serve. Every one is a plain
+The 215 functions, grouped by the task they serve. Every one is a plain
 function that takes arrays and returns a NumPy array or a dict of documented
 keys — no fit/predict objects to learn. Authoritative signatures, defaults,
 and docstrings live in
@@ -258,6 +258,15 @@ and docstrings live in
 | `dm_test` | Diebold-Mariano equal-accuracy test (HLN-corrected) |
 | `cw_test` | Clark-West test for nested models |
 | `gw_test` | Giacomini-White test of equal predictive ability |
+| `crps` | Continuous ranked probability score: parametric, normal-mixture or ensemble (fair / threshold-weighted) |
+| `log_score` | Logarithmic score of a predictive density (closed form, mixture or kernel) |
+| `quantile_score` | Pinball loss of quantile forecasts, with monotone rearrangement |
+| `interval_score` | Interval score of central prediction intervals, with coverage tests |
+| `energy_score` | Energy score of a multivariate (or path) ensemble forecast |
+| `variogram_score` | Variogram score: sees a misspecified dependence the energy score misses |
+| `pit` | Probability integral transforms (randomized rank PIT for ensembles) |
+| `pit_test` | Histogram, Berkowitz and Knüppel calibration tests (fixed-b HAR at multi-step) |
+| `reliability_diagram` | CORP reliability diagram and the MCB / DSC / UNC score decomposition |
 
 ### Bayesian
 

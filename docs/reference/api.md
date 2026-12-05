@@ -2,7 +2,7 @@
 
 The complete callable surface of `tsecon`, generated from the type stub (`bindings/python/python/tsecon/__init__.pyi`). Array arguments are float64 NumPy arrays (`_ArrayLike = npt.NDArray[np.float64]`; strided views are fine, plain lists and other dtypes are rejected at the boundary). Every function returns a plain dictionary, a NumPy array, or a Python scalar — no framework objects. Vector-valued keys are float64 NumPy arrays; matrix- and higher-rank-valued keys in the VAR/SVAR, Bayesian, multivariate-GARCH, panel and term-structure families (and the top-level results of `var_irf`, `var_fevd` and `bvar_irf_draws`) are nested Python lists — `np.asarray(...)` converts them; the docstring says which. For the *why* and *when* of each method, see the [model cards](README.md) and the [guide](../guide/README.md).
 
-**206 functions.**
+**215 functions.**
 
 ## diagnostics
 
@@ -7821,4 +7821,299 @@ Regression with random-walk (time-varying) coefficients by
     `converged`, `n_iter`, `n_fevals`, `beta_filtered`, `beta_filtered_var`,
     `beta_smoothed`, `beta_smoothed_var` (nested lists, nobs x k), `fitted`,
     `resid`, `std_resid`.
+
+## probabilistic forecast evaluation
+
+### `crps`
+
+```python
+def crps(
+    y: _ArrayLike,
+    loc: float | _ArrayLike | None = ...,
+    scale: float | _ArrayLike | None = ...,
+    dist: str | None = ...,
+    df: float | _ArrayLike | None = ...,
+    weights: _ArrayLike | None = ...,
+    ensemble: _ArrayLike | None = ...,
+    estimator: str = ...,
+    lower: float | None = ...,
+    upper: float | None = ...,
+) -> _F64:
+```
+
+The continuous ranked probability score of a predictive distribution
+    at each outcome (negatively oriented: lower is better).
+
+    `CRPS(F, y) = E|X - y| - 0.5 E|X - X'|`; for a point forecast it is the
+    absolute error, so it is on the scale of `y`. The forecast is described
+    one of three ways: parametric (`dist` "normal" (default), "t",
+    "logistic", "laplace" or "lognormal" with `loc` and `scale`, floats or
+    one per outcome, and `df` for "t"; closed forms of Jordan, Krüger & Lerch
+    2019); a normal mixture (`loc`, `scale` as n x K arrays, optional
+    `weights` n x K or one length-K vector; Grimit et al. 2006); or an n x m
+    `ensemble` of draws, scored with `estimator` "fair" (default; Ferro
+    2014, unbiased for the distribution the draws came from), "nrg" (the
+    empirical distribution itself) or "pwm" (equal to "fair"). `lower` /
+    `upper` give the threshold-weighted CRPS of an ensemble on that region
+    (chaining function `min(max(z, lower), upper)`; Allen, Ginsbourger &
+    Ziegel 2023).
+
+    Validation: scoringrules 0.12 closed forms and ensemble estimators
+    (twCRPS included), properscoring, and the CRPS definition integrated by
+    `scipy.integrate.quad` (agreement ~1e-12).
+
+    Further arguments, with defaults: `dist` (None: inferred), `df`,
+    `weights`, `ensemble` (None), `estimator` ("fair"), `lower`, `upper`
+    (None).
+
+    Returns a 1-D array with one score per outcome.
+
+### `log_score`
+
+```python
+def log_score(
+    y: _ArrayLike,
+    loc: float | _ArrayLike | None = ...,
+    scale: float | _ArrayLike | None = ...,
+    dist: str | None = ...,
+    df: float | _ArrayLike | None = ...,
+    weights: _ArrayLike | None = ...,
+    ensemble: _ArrayLike | None = ...,
+    bandwidth: float | _ArrayLike | None = ...,
+) -> _F64:
+```
+
+The logarithmic score `-ln f(y)` at each outcome (negatively
+    oriented; the local strictly proper score).
+
+    The forecast is described as for `crps`. An ensemble's density is a
+    Gaussian kernel density estimate with Silverman's bandwidth
+    `1.06 min(sd, IQR/1.34) m^(-1/5)` unless `bandwidth` is given (the
+    scoringrules convention); mixtures and kernels use a log-sum-exp, so a
+    far-tail outcome scores large but finite. A lognormal outcome at or
+    below zero scores `inf`.
+
+    Validation: scoringrules `logs_*` / `logs_ensemble` and SciPy `logpdf` /
+    `logsumexp`.
+
+    Further arguments, with defaults: `dist`, `df`, `weights`, `ensemble`,
+    `bandwidth` (None: Silverman).
+
+    Returns a 1-D array with one score per outcome.
+
+### `pit`
+
+```python
+def pit(
+    y: _ArrayLike,
+    loc: float | _ArrayLike | None = ...,
+    scale: float | _ArrayLike | None = ...,
+    dist: str | None = ...,
+    df: float | _ArrayLike | None = ...,
+    weights: _ArrayLike | None = ...,
+    ensemble: _ArrayLike | None = ...,
+    randomize: bool = ...,
+    seed: int = ...,
+) -> _F64:
+```
+
+Probability integral transforms `F_t(y_t)`: uniform (and, one step
+    ahead, independent) exactly when the forecast is calibrated. Feed them
+    to `pit_test`.
+
+    The forecast is described as for `crps`. For an ensemble the PIT is the
+    outcome's rank among the members, `(b + V (e + 1)) / (m + 1)` with `b`
+    members below, `e` tied, and `V ~ U(0, 1)` from a seeded Philox stream
+    (`randomize=True`; Czado, Gneiting & Held 2009) or `V = 1/2`.
+
+    Validation: `scipy.stats.<dist>.cdf`, the mixture as a weighted normal
+    CDF, the midpoint ensemble PIT by a NumPy rank count; the randomized PIT
+    held inside its rank bounds and reproduced by its seed.
+
+    Further arguments, with defaults: `dist`, `df`, `weights`, `ensemble`,
+    `randomize` (True), `seed` (0).
+
+    Returns a 1-D array of PITs.
+
+### `quantile_score`
+
+```python
+def quantile_score(
+    y: _ArrayLike,
+    quantiles: _ArrayLike,
+    levels: _ArrayLike,
+    rearrange: bool = ...,
+) -> dict[str, Any]:
+```
+
+The quantile (pinball) score `(1{y < q} - tau)(q - y)` of n x K
+    quantile forecasts at the K `levels`.
+
+    Crossed quantiles are sorted first (the monotone rearrangement of
+    Chernozhukov, Fernández-Val & Galichon 2010, which never increases the
+    score) unless `rearrange=False`. `crps_approx` is twice the mean score,
+    which approximates the mean CRPS on a fine, even grid of levels;
+    `hit_rate` is the share of outcomes below each quantile.
+
+    Validation: scoringrules `quantile_score`, with and without the
+    rearrangement.
+
+    Further arguments, with defaults: `rearrange` (True).
+
+    Returned keys: `scores` (n x K), `mean_by_level`, `mean`,
+    `crps_approx`, `crossings`, `rearranged`, `hit_rate`, `levels`, `n`.
+
+### `interval_score`
+
+```python
+def interval_score(
+    y: _ArrayLike,
+    lower: _ArrayLike,
+    upper: _ArrayLike,
+    alpha: float,
+) -> dict[str, Any]:
+```
+
+The interval score of central `(1 - alpha)` prediction intervals,
+    `(u - l) + (2/alpha)(l - y)1{y < l} + (2/alpha)(y - u)1{y > u}`
+    (Gneiting & Raftery 2007, eq. 43), with the empirical coverage and the
+    Kupiec / Christoffersen coverage tests on the miss sequence (the
+    `var_backtest` computation; the independence test is a one-step
+    diagnostic).
+
+    Validation: scoringrules `interval_score`; a NumPy transcription of the
+    coverage likelihood ratios.
+
+    Returned keys: `scores`, `mean`, `nominal`, `coverage`, `mean_width`,
+    `n_below`, `n_above`, `lr_uc`, `p_uc`, `lr_ind`, `p_ind`, `lr_cc`,
+    `p_cc`, `alpha`, `n`.
+
+### `pit_test`
+
+```python
+def pit_test(
+    pit: _ArrayLike,
+    horizon: int = ...,
+    bins: int = ...,
+    moments: int | None = ...,
+    transform: str = ...,
+    ewc_b: int | None = ...,
+) -> dict[str, Any]:
+```
+
+Calibration tests on a PIT sequence: histogram chi-squared, Berkowitz
+    LR and the Knüppel raw-moment test.
+
+    Berkowitz (2001): at `horizon=1` the exact-likelihood Gaussian AR(1) on
+    `Phi^-1(u)` and `LR3 ~ chi2(3)` (independence alone in
+    `berkowitz_ind_stat`); at `horizon > 1` the marginal `LR2 ~ chi2(2)`,
+    whose iid reference over-rejects. Knüppel (2015): a Wald test on the
+    first `moments` raw moments of `sqrt(12)(u - 1/2)` (or of `Phi^-1(u)`
+    with `transform="normal"`), with the exact null covariance and a
+    `chi2(R)` reference at one step, and at `horizon > 1` the
+    equal-weighted-cosine long-run covariance with `ewc_b` cosines (default
+    `round(0.4 n^(2/3))`) and the fixed-b `F(R, B - R + 1)` reference of
+    Lazarus, Lewis, Stock & Watson (2018) — the test for overlapping
+    multi-step forecasts. `moments` defaults to 4 at one step, 2 beyond.
+
+    Measured size at 5% (n = 200, 2000 seeded replications): one step —
+    histogram 0.055, Berkowitz 0.058, Knüppel 0.054; four steps — histogram
+    0.283, Berkowitz 0.415, Knüppel 0.082 (R = 2), 0.112 (R = 4), and 0.056
+    at n = 400.
+
+    Validation: `scipy.stats.chisquare`, the exact AR(1) likelihood by
+    `scipy.optimize.minimize_scalar` with statsmodels ARIMA as a second
+    optimizer, a NumPy transcription of Knüppel with `chi2.sf` / `f.sf`.
+
+    Further arguments, with defaults: `horizon` (1), `bins` (10), `moments`
+    (None), `transform` ("uniform"), `ewc_b` (None).
+
+    Returned keys: `n`, `horizon`, `hist_counts`, `hist_stat`, `hist_df`,
+    `hist_pvalue`, `berkowitz_stat`, `berkowitz_df`, `berkowitz_pvalue`,
+    `berkowitz_mu`, `berkowitz_sigma`, `berkowitz_rho`, `berkowitz_loglik`,
+    `berkowitz_ind_stat`, `berkowitz_ind_pvalue`, `knuppel_stat`,
+    `knuppel_df`, `knuppel_df_denom`, `knuppel_pvalue`, `knuppel_moments`,
+    `knuppel_target`, `knuppel_covariance`, `knuppel_ewc_b`, `transform`,
+    `n_clipped`.
+
+### `energy_score`
+
+```python
+def energy_score(
+    y: _ArrayLike,
+    ensemble: _ArrayLike,
+    estimator: str = ...,
+) -> _F64:
+```
+
+The energy score `E||X - y|| - 0.5 E||X - X'||` of an n x m x d
+    ensemble forecast of n x d outcomes (the multivariate CRPS; Gneiting &
+    Raftery 2007). `estimator` "fair" (default) or "nrg". Proper, but weak
+    against a wrong correlation: pair it with `variogram_score`.
+
+    Validation: scoringrules `es_ensemble`.
+
+    Further arguments, with defaults: `estimator` ("fair").
+
+    Returns a 1-D array with one score per outcome.
+
+### `variogram_score`
+
+```python
+def variogram_score(
+    y: _ArrayLike,
+    ensemble: _ArrayLike,
+    p: float = ...,
+    weights: _ArrayLike | None = ...,
+    estimator: str = ...,
+) -> _F64:
+```
+
+The variogram score of order `p`, `sum_{i,j} w_ij (|y_i - y_j|^p -
+    E|X_i - X_j|^p)^2` over ordered pairs (Scheuerer & Hamill 2015), of an
+    n x m x d ensemble forecast of n x d outcomes: it sees a misspecified
+    dependence that the energy score misses. `weights` is an optional d x d
+    non-negative matrix; `estimator` "fair" (default; subtracts the
+    ensemble variogram's sampling variance) or "nrg".
+
+    Validation: scoringrules `vs_ensemble`.
+
+    Further arguments, with defaults: `p` (0.5), `weights` (None: ones),
+    `estimator` ("fair").
+
+    Returns a 1-D array with one score per outcome.
+
+### `reliability_diagram`
+
+```python
+def reliability_diagram(
+    forecast: _ArrayLike,
+    outcome: _ArrayLike,
+    n_boot: int | None = ...,
+    level: float = ...,
+    seed: int = ...,
+) -> dict[str, Any]:
+```
+
+The CORP reliability diagram and score decomposition (Dimitriadis,
+    Gneiting & Jordan 2021) of probability forecasts of a binary event or
+    mean forecasts of a real outcome.
+
+    The calibration curve is the isotonic (PAV) regression of the outcome
+    on the forecast — no bins to choose — and yields the exact
+    decomposition `score = mcb - dsc + unc` of the Brier score / squared
+    error. For binary outcomes, `n_boot` consistency resamples `y* ~
+    Bernoulli(forecast)` give pointwise bands at `level` and the calibration
+    test p-value `mcb_pvalue` (measured at n = 300: size 0.043 at 5%, power
+    0.968 against forecasts 60% too confident).
+
+    Validation: scikit-learn `IsotonicRegression` and the decomposition from
+    its definition, to 1e-14.
+
+    Further arguments, with defaults: `n_boot` (None: 1000 for binary
+    problems, else 0), `level` (0.9), `seed` (0).
+
+    Returned keys: `x`, `recalibrated`, `fitted`, `band_lower`,
+    `band_upper`, `score`, `mcb`, `dsc`, `unc`, `mcb_pvalue`, `binary`, `n`,
+    `n_boot`, `level`.
 

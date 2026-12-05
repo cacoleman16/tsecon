@@ -16,6 +16,7 @@ mod diag_vr;
 mod ets;
 mod ewc;
 mod forecast_mcs;
+mod forecast_scoring;
 mod girf;
 mod midas_adl;
 mod ml_convex;
@@ -14554,6 +14555,7 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     coint_ardl::register(m)?;
     var_cf::register(m)?;
     forecast_mcs::register(m)?;
+    forecast_scoring::register(m)?;
     ets::register(m)?;
     diag_vr::register(m)?;
     spectest_serial::register(m)?;
