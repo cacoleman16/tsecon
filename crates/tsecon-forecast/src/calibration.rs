@@ -40,7 +40,7 @@
 
 use tsecon_rng::Stream;
 use tsecon_stats::special::inv_norm_cdf;
-use tsecon_stats::{chi2_sf, ContinuousDist, StudentT};
+use tsecon_stats::{chi2_sf, f_sf, ContinuousDist, StatsError, StudentT};
 
 use crate::error::ForecastError;
 use crate::hac::wald_statistic;
@@ -376,28 +376,22 @@ fn ar1_mle(z: &[f64]) -> (f64, f64, f64, f64) {
     }
 }
 
-/// Upper tail `P(F(d1, d2) > x)` through the regularized incomplete beta,
-/// `I_{d2/(d2 + d1 x)}(d2/2, d1/2)`, which keeps small p-values accurate
-/// (the expression `tsecon-gmm`, `tsecon-regime` and `tsecon-spectest` use).
-fn f_sf(x: f64, d1: f64, d2: f64) -> Result<f64, ForecastError> {
-    if x.is_nan() {
-        return Err(ForecastError::NonFinite {
+/// The p-value `P(F(d1, d2) > x)` of the Knüppel fixed-b F statistic: the
+/// shared [`tsecon_stats::f_sf`], which evaluates the upper tail directly so
+/// small p-values stay accurate, with its errors in this crate's terms. A NaN
+/// statistic is [`ForecastError::NonFinite`], never a p-value of 1; any other
+/// `tsecon-stats` error is [`ForecastError::Stats`].
+fn knuppel_f_pvalue(x: f64, d1: f64, d2: f64) -> Result<f64, ForecastError> {
+    f_sf(x, d1, d2).map_err(|e| match e {
+        StatsError::Domain {
+            name: "x", value, ..
+        } => ForecastError::NonFinite {
             what: "pit_test (the Knüppel F statistic)",
             index: 0,
-            value: x,
-        });
-    }
-    if x <= 0.0 {
-        return Ok(1.0);
-    }
-    if x == f64::INFINITY {
-        return Ok(0.0);
-    }
-    Ok(tsecon_stats::special::beta_inc(
-        d2 / 2.0,
-        d1 / 2.0,
-        d2 / (d2 + d1 * x),
-    )?)
+            value,
+        },
+        e => ForecastError::Stats(e),
+    })
 }
 
 /// Raw moment `E[x^r]` of the standardised uniform (`Uniform`) or the
@@ -597,7 +591,7 @@ pub fn pit_test(pit: &[f64], opts: &PitTestOptions) -> Result<PitTestResult, For
             let w = wald_statistic(&omega, &dbar, n)?;
             let d2 = b - r_max + 1;
             let f = w * d2 as f64 / (b as f64 * r_max as f64);
-            (f, f_sf(f, r_max as f64, d2 as f64)?, Some(d2))
+            (f, knuppel_f_pvalue(f, r_max as f64, d2 as f64)?, Some(d2))
         }
     };
     let moments: Vec<f64> = dbar.iter().zip(target.iter()).map(|(d, t)| d + t).collect();
@@ -628,4 +622,37 @@ pub fn pit_test(pit: &[f64], opts: &PitTestOptions) -> Result<PitTestResult, For
         transform: opts.transform,
         n_clipped,
     })
+}
+
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod tests {
+    use super::*;
+
+    /// The Knüppel p-value goes through the shared `tsecon_stats::f_sf`, but a
+    /// NaN statistic must still come back as this crate's `NonFinite` naming
+    /// `pit_test`, never as a p-value of 1 ("no evidence against calibration").
+    #[test]
+    fn knuppel_f_pvalue_keeps_the_nan_error_and_the_limits() {
+        let nan = knuppel_f_pvalue(f64::NAN, 2.0, 9.0);
+        assert!(
+            matches!(
+                nan,
+                Err(ForecastError::NonFinite {
+                    what: "pit_test (the Knüppel F statistic)",
+                    index: 0,
+                    ..
+                })
+            ),
+            "{nan:?}"
+        );
+        assert_eq!(knuppel_f_pvalue(0.0, 2.0, 9.0), Ok(1.0));
+        assert_eq!(knuppel_f_pvalue(-1.0, 2.0, 9.0), Ok(1.0));
+        assert_eq!(knuppel_f_pvalue(f64::INFINITY, 2.0, 9.0), Ok(0.0));
+        // Bit for bit the shared function on an ordinary statistic.
+        assert_eq!(
+            knuppel_f_pvalue(3.7, 4.0, 12.0),
+            Ok(f_sf(3.7, 4.0, 12.0).expect("valid arguments"))
+        );
+    }
 }

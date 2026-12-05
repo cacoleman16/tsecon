@@ -211,7 +211,7 @@ The primitives every estimator above leans on are held to the same standard.
 | `ols` heteroskedasticity-robust ladder — nonrobust / HC0 / HC1 / HC2 / HC3 (the 0.2.0 HC2-HC3 addition) | statsmodels `fit(cov_type=...)` — independent package — pinning bse, t-values **and the full parameter covariance matrices** on two designs: the `T = 25` high-leverage DGP from the interval-coverage audit that motivated HC2/HC3, and a calmer `k = 3` one. The hat-matrix diagonal the leverage weights are built from is pinned too, and HC2/HC3 covariances are independently rebuilt from statsmodels' own hat diagonal. A third block, `near_singleton`, **deliberately breaks** the 1e-10 tolerance: it walks `1 − h_7` down to machine noise to measure where HC2/HC3 parity stops holding, and the test asserts the degradation rather than hiding it | [`hc_robust.json`](../../fixtures/hc_robust.json) | [`tsecon-hac/…/golden.rs`](../../crates/tsecon-hac/tests/golden.rs) | ladder bse / t / cov 1e-10; cov rebuilt from the statsmodels hat diagonal 1e-12 (HC2/HC3 1e-9); `near_singleton`: parity asserted to *fail* worse than 1e-9 inside the band, by construction |
 | Spectral analysis — periodogram / Welch / coherence | `scipy.signal` (`periodogram`, `welch`, `coherence`) — independent package | [`spectral.json`](../../fixtures/spectral.json) | [`tsecon-spectral/…/golden.rs`](../../crates/tsecon-spectral/tests/golden.rs) | 1e-8 |
 | Distributions & special functions | `scipy.stats` (normal, Student-t, GED, …) — independent package | [`distributions.json`](../../fixtures/distributions.json) | [`tsecon-stats/…/golden.rs`](../../crates/tsecon-stats/tests/golden.rs) | pdf / logpdf / cdf 1e-12; ppf 1e-9 |
-| F-test p-values — `f_sf` / `f_cdf`, the one F tail behind the White, Breusch-Pagan, Chow, Breusch-Godfrey, RESET, Granger-causality, STAR-battery and GMM first-stage F p-values | `scipy.stats.f.sf` / `f.cdf` — independent package — on 13 `(d1, d2)` pairs (integer, fractional, and `d2 = 1e5`), at statistics chosen by inverting the incomplete beta so the upper tail reaches `1e-200` and the lower `1e-100`. The generator audits every stored small tail against 60-digit mpmath before writing (worst `4.2e-14`), and drops the `1e-300` tail, where SciPy itself is off by up to `2e-3` | [`f_dist.json`](../../fixtures/f_dist.json) | [`tsecon-stats/…/f_dist_golden.rs`](../../crates/tsecon-stats/tests/f_dist_golden.rs) | small tail 1e-12 rel (worst measured 1.9e-13), 1e-9 at `d2 = 1e5` (measured 2.7e-10, the log-gamma prefactor); large tail **abs** against 1 − SciPy's small tail, plus for `f_sf` the documented near-1 conditioning slack (worst 1.05e-8, at a p-value of 0.999); `x <= 0` exact |
+| F-test p-values — `f_sf` / `f_cdf`, the one F tail behind the White, Breusch-Pagan, Chow, Breusch-Godfrey, RESET, Granger-causality, STAR-battery, GMM first-stage and `pit_test` Knüppel fixed-b F p-values | `scipy.stats.f.sf` / `f.cdf` — independent package — on 13 `(d1, d2)` pairs (integer, fractional, and `d2 = 1e5`), at statistics chosen by inverting the incomplete beta so the upper tail reaches `1e-200` and the lower `1e-100`. The generator audits every stored small tail against 60-digit mpmath before writing (worst `4.2e-14`), and drops the `1e-300` tail, where SciPy itself is off by up to `2e-3` | [`f_dist.json`](../../fixtures/f_dist.json) | [`tsecon-stats/…/f_dist_golden.rs`](../../crates/tsecon-stats/tests/f_dist_golden.rs) | small tail 1e-12 rel (worst measured 1.9e-13), 1e-9 at `d2 = 1e5` (measured 2.7e-10, the log-gamma prefactor); large tail **abs** against 1 − SciPy's small tail, plus for `f_sf` the documented near-1 conditioning slack (worst 1.05e-8, at a p-value of 0.999); `x <= 0` exact |
 | Linear algebra — Toeplitz solve / discrete Lyapunov / Levinson-Durbin | `scipy.linalg` (`solve_toeplitz`, `solve_discrete_lyapunov`) + statsmodels `levinson_durbin` — independent package | [`linalg.json`](../../fixtures/linalg.json) | [`tsecon-linalg/…/golden.rs`](../../crates/tsecon-linalg/tests/golden.rs) | 1e-10 (Levinson-Durbin 1e-12) |
 | Simultaneous band critical values — the `band="sup-t"` / `"sidak"` / `"bonferroni"` routes of `var_irf_bands`, `long_run_svar_bands`, `var_forecast`, `lp`, `lp_iv`, `lp_multiplier`, `lp_state`, `smooth_lp`, `panel_lp` (closed forms only) | **mixed.** The closed forms (pointwise / Bonferroni / Šidák) are a SciPy golden — `scipy.stats.norm.ppf` of the documented per-cell level. The sup-t routes are **documented-formula cross-implementation goldens**: NumPy's max-then-quantile on the *identical stored draws matrix*, and for the covariance route a shared SplitMix64 uniform stream the Rust side must reproduce, so the RNG is an input rather than a difference. That pins the arithmetic; that a sup-t band actually covers jointly is a separate claim, carried by the crate property tests and the [interval-coverage](../examples/interval-coverage.md) audit. `panel_lp`'s bands reuse the same pinned closed forms (sup-t is refused there — no cross-horizon covariance is estimated for the panel LP) and their **joint** coverage is graded property-MC (joint coverage measured, seeded, in [`test_simultaneous_bands.py`](../../bindings/python/tests/test_simultaneous_bands.py) and quoted on the [panel card](model-cards/panel.md#simultaneous-bands-over-the-horizons-panel_lp)): no third-party reference for simultaneous LP bands exists in Python — statsmodels ships none. `long_run_svar_bands`' bootstrap sup-t is pinned end to end in [`long_run_svar_bands.json`](../../fixtures/long_run_svar_bands.json) (`var3_perm`: NumPy max-then-quantile on the replayed draws). Its asymptotic sup-t reuses the shared per-family loop on the delta-method `J V J'` blocks and is property-gated in `long_run_bands_props.rs`: diagonal = `se` bit for bit, containment of the pointwise band, `band_seed` purity, and the single-cell collapse | [`simultaneous.json`](../../fixtures/simultaneous.json) | [`tsecon-stats/…/simultaneous_golden.rs`](../../crates/tsecon-stats/tests/simultaneous_golden.rs), [`simultaneous_properties.rs`](../../crates/tsecon-stats/tests/simultaneous_properties.rs); downstream: [`tsecon-var/…/simultaneous_bands.rs`](../../crates/tsecon-var/tests/simultaneous_bands.rs), [`tsecon-lp/…/simultaneous.rs`](../../crates/tsecon-lp/tests/simultaneous.rs) | closed forms 1e-12 rel; sup-t from draws 1e-14 rel (worst measured 1.8e-16); sup-t from a covariance 1e-10 **abs** (worst 4.2e-14) — absolute, because the Rust routine shifts each uniform by half a 2⁻⁵³ grid cell before inverting; `k = 1` collapse to pointwise exact |
 | RNG — Philox counter-based generator | NumPy `Philox` bit-stream — independent package | [`philox.json`](../../fixtures/philox.json) | [`tsecon-rng/…/golden.rs`](../../crates/tsecon-rng/tests/golden.rs) | bit-exact |
@@ -225,7 +225,7 @@ The primitives every estimator above leans on are held to the same standard.
 
 Most fixtures record, in a `_meta` block, the reference-library versions used to
 produce them. **There is no single pinned version set, and the record is not
-complete**: the 108 fixtures with a `_meta` block, of the 127 JSON files in
+complete**: the 109 fixtures with a `_meta` block, of the 128 JSON files in
 [`fixtures/`](../../fixtures/README.md), were generated over four venv
 generations. A regeneration reproduces a fixture's values only under the versions
 that fixture itself names. The table below is counted directly over the shipped
@@ -233,19 +233,19 @@ files by `scripts/fixture_provenance.py`:
 
 | Reference | Versions recorded | Fixtures recording it |
 |---|---|---|
-| statsmodels | 0.14.6 (36), 0.15.0 (21) | 57 |
-| NumPy | 2.5.1 (37), 2.4.6 (32), 2.5.3 (19), 1.26.4 (11) | 99 |
-| SciPy | 1.17.1 (20), 1.18.0 (16), 1.18.1 (15) | 51 |
+| statsmodels | 0.14.6 (36), 0.15.0 (22) | 58 |
+| NumPy | 2.5.1 (37), 2.4.6 (32), 2.5.3 (20), 1.26.4 (11) | 100 |
+| SciPy | 1.17.1 (20), 1.18.0 (16), 1.18.1 (16) | 52 |
 | arch | 8.0.0 | 6 |
 | linearmodels | 7.0 | 7 |
-| scikit-learn | 1.9.0 | 6 |
+| scikit-learn | 1.9.0 (6), 1.9.1 (1) | 7 |
 | ArviZ | 1.2.0 | 1 |
 | pandas | 3.0.6 (4), 3.0.5 (3) | 7 |
 | statsforecast | 2.1.1 | 1 |
 | mapie | 1.5.0 | 1 |
 | mpmath | 1.4.1 | 3 |
 | R | 4.3.3 (prose strings; `lpdid` names `fixest 0.14.2` alongside) | 2 |
-| Python | 3.12.7 (28), 3.11.15 (18), 3.13.16 (17), 3.13.18 (1) | 64 |
+| Python | 3.12.7 (28), 3.11.15 (18), 3.13.16 (17), 3.13.18 (2) | 65 |
 
 **The 0.11 generation.** The 0.11.0 fixtures open a fourth generation:
 `variance_ratio.json`, `serial_corr.json`, `panel_static.json`,
@@ -260,10 +260,13 @@ reference venv). The regenerated `spa.json` records only arch 8.0.0 and
 NumPy 2.5.3, and audit round 16's three fixtures (`companion_roots.json`,
 `var_normality_graded.json`, `rng_substreams.json`) record NumPy 2.5.3 and
 Python 3.13.16, the first two with the 60-digit mpmath 1.4.1 reference they
-are computed in. Since 0.11.0, `f_dist.json` (the F p-value golden) records
-the same NumPy 2.5.3, SciPy 1.18.1 and mpmath 1.4.1 under Python 3.13.18, a
-newer patch release, because 3.13.16 was not available when it was generated.
-Those nineteen are the table's NumPy 2.5.3 count. What is new is
+are computed in. Since 0.11.0, two fixtures record the same NumPy 2.5.3 and
+SciPy 1.18.1 under Python 3.13.18, a newer patch release, because 3.13.16 was
+not available when they were generated: `scoring.json` (the
+probabilistic-evaluation golden, with statsmodels 0.15.0 and scikit-learn
+1.9.1, plus `scoringrules` 0.12.0 and `properscoring` 0.1, which the table
+does not count) and `f_dist.json` (the F p-value golden, with mpmath 1.4.1).
+Those twenty are the table's NumPy 2.5.3 count. What is new is
 the NumPy/SciPy/Python triple, not statsmodels 0.15.0: fixtures committed
 before the wave already record it beside NumPy 2.4.6 — `ets`, `fmols`, `girf`,
 `jsz`, `kernel`, `panel_unbalanced` and `var_cf` in `_meta`, and `uc` in its
@@ -306,19 +309,19 @@ Two things this table makes visible that a single pinned list hid:
 The goldens gate the **Rust** crate tests directly; that is the guarantee that
 holds for every fixture. The **Python** layer is a partial second pass, not a
 mirror: the binding suite in
-[`bindings/python/tests/`](../../bindings/python/tests) reloads **92 of the 127**
-fixture files. The other **34 are never opened from Python**: `advisors`,
+[`bindings/python/tests/`](../../bindings/python/tests) reloads **93 of the 128**
+fixture files. The other **35 are never opened from Python**: `advisors`,
 `arima_bse`, `auto_arima`, `bvar_hierarchical`, `distributions`, `engle_granger`,
 `f_dist`, `fry_pagan_svar`, `gmm_first_stage`, `hc_robust`, `hetero_svar`,
 `historical_decomposition_chol`, `linalg`, `long_run_svar`, `max_share_svar`,
 `nongaussian_svar`, `nowcast_mle`, `nowcast_news`, `philox`, `phillips`,
-`proxy_ar`, `proxy_svar`, `proxy_svar_bands`, `robust_svar_bounds`,
-`simultaneous`, `ssvs`, `structural_fevd`, `tsecon-dsge`, `tsecon-gas`,
+`proxy_ar`, `proxy_svar`, `proxy_svar_bands`, `rng_substreams`,
+`robust_svar_bounds`, `simultaneous`, `ssvs`, `structural_fevd`, `tsecon-dsge`, `tsecon-gas`,
 `tsecon-nowcast`, `tsecon-panelroot`, `var_irf_bands`, `var_irf_bootstrap`,
 `zero_sign_svar`. Most of those functions do have binding tests, but those
 tests assert shapes, argument handling, errors and invariants rather than
 reloading the golden numbers (`linalg`, `distributions` and `f_dist` are
-internal primitives with no public Python function at all). For these 34, read the
+internal primitives with no public Python function at all). For these 35, read the
 end-to-end claim as stopping at the crate boundary: the golden is enforced in
 Rust, and the binding is covered by its own tests.
 
