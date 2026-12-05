@@ -22,6 +22,12 @@ fixes) until 1.0, then strict [SemVer](https://semver.org/).
 - `var_backtest`'s Kupiec/Christoffersen arithmetic moved into a shared crate-internal function that `interval_score` also calls; its output is bit-identical.
 - The F-distribution upper tail `P(F(d1, d2) > x)` now has one owner, `tsecon_stats::f_sf`, beside `chi2_sf` (ROADMAP §5: one owner per shared capability). It replaces five private copies of the same incomplete-beta expression, in `tsecon-forecast` (the Knüppel fixed-b F reference in `pit_test`), `tsecon-gmm` (the first-stage F), `tsecon-regime` (the STAR linearity battery), `tsecon-spectest` (White, Breusch-Pagan, Chow, Breusch-Godfrey, RESET) and `tsecon-var` (Granger causality). Each crate keeps its own error for a NaN statistic, and `tsecon-var` its own for invalid degrees of freedom, with the same messages as before. The expression is unchanged, so no p-value moved: 790 F statistics and p-values from the public APIs of `tsecon-gmm`, `tsecon-regime`, `tsecon-spectest` and `tsecon-var`, many below `1e-50`, and 400 `pit_test` results on the fixed-b F branch, down to `1.7e-62`, compared byte for byte before and after. The shared function validates the degrees of freedom, which four of the five copies did not, but every call site already guaranteed them. `tsecon_stats::f_cdf` is new. Both are pinned against `scipy.stats.f` in `fixtures/f_dist.json`, down to upper tails of `1e-200`, with every reference value audited against 60-digit mpmath when the fixture is generated.
 
+### Fixed
+
+- Documentation: the guide's "Choosing the lag length" section (chapter 07) still taught a hand-written common-sample loop and called the multivariate Portmanteau test future work, although `var_select_order` and `var_diagnostics` have been public since 0.10.0. It now uses `var_select_order` and points to the Portmanteau test. The new snippet's selected orders and AIC values are those of the old loop on the chapter's data.
+- Documentation: the validation matrix's fixture provenance (file and `_meta` counts, the version table, and which fixtures the Python tests reload) is recounted to include `scoring.json` and `f_dist.json`; the "never opened from Python" list now also names `rng_substreams`.
+- Dependencies: `serde_json` 1.0.154, mkdocs-material ≥ 9.8.2, and the pinned actions `setup-python` 7.1.0, `rust-cache` 2.9.3, `upload-artifact` 7.0.2, `download-artifact` 8.0.2 and `gh-action-pypi-publish` 1.14.3 (each pin checked against its release tag).
+
 ## [0.11.0] - 2026-10-20
 
 ### Added
