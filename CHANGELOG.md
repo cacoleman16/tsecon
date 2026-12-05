@@ -5,6 +5,22 @@ All notable changes to this project are documented here. The format follows
 pre-1.0 policy in [ROADMAP.md](ROADMAP.md) (minor = breaking allowed, patch =
 fixes) until 1.0, then strict [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Probabilistic forecast evaluation** (Module 09's Tier 1 density layer; nine callables, 206 → 215), in a new `tsecon-forecast` slice with one golden fixture, `fixtures/scoring.json`, generated without tsecon from `scoringrules` 0.12, `properscoring`, SciPy quadrature, statsmodels and scikit-learn. Model card: `docs/reference/model-cards/probabilistic-evaluation.md`.
+  - `crps`: the continuous ranked probability score. Closed forms for the normal, Student-t, logistic, Laplace and lognormal (Jordan, Krüger & Lerch 2019) and the normal mixture (Grimit et al. 2006); for `n x m` ensembles, the sort-based `"fair"` (default; Ferro 2014), `"nrg"` and `"pwm"` estimators, with the threshold-weighted CRPS on `[lower, upper]`. The closed forms are pinned to `scoringrules` and, independently, to the CRPS definition integrated by `scipy.integrate.quad`.
+  - `log_score` (closed form, normal mixture, or a Silverman-bandwidth kernel density for draws, accumulated by log-sum-exp), `pit` (randomized rank PITs for ensembles on a seeded Philox stream), `quantile_score` (pinball loss with monotone rearrangement and a CRPS approximation) and `interval_score` (with the Kupiec/Christoffersen coverage tests, computed by the same function as `var_backtest`).
+  - `energy_score` and `variogram_score` for joint and path ensembles (`"fair"` and `"nrg"`).
+  - `pit_test`: the histogram chi-squared, Berkowitz's LR on an exact-likelihood AR(1) (matching or beating statsmodels' ARIMA log-likelihood on every fixture), and Knüppel's raw-moment test with the exact null covariance at one step and an EWC long-run covariance read against a fixed-b F reference (Lazarus, Lewis, Stock & Watson 2018) at `horizon > 1`. Measured size at 5%, n = 200: 0.0535 at one step; 0.0815 on four-step MA(3) PITs (0.0555 at n = 400), where the iid histogram and Berkowitz references reject 28% and 41%.
+  - `reliability_diagram`: the CORP reliability diagram (Dimitriadis, Gneiting & Jordan 2021), a PAV fit matching scikit-learn, the exact MCB − DSC + UNC decomposition, and consistency bands with a calibration test for binary outcomes (size 0.0425, power 0.9675 at n = 300), bit-identical at any thread count.
+- `ForecastError::InvalidScoringParam`, the refusal for an invalid scoring argument, naming the argument and the requirement.
+
+### Changed
+
+- `var_backtest`'s Kupiec/Christoffersen arithmetic moved into a shared crate-internal function that `interval_score` also calls; its output is bit-identical.
+
 ## [0.11.0] - 2026-10-20
 
 ### Added

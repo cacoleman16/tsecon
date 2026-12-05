@@ -52,7 +52,7 @@ pip install tsecon
 
 ## What's inside
 
-206 functions callable from Python today, spanning diagnostics, unit-root and
+215 functions callable from Python today, spanning diagnostics, unit-root and
 specification tests; STL / MSTL seasonal decomposition and automatic ARIMA order
 selection; ARIMA, GARCH, and GAS score-driven volatility; VAR / SVAR with
 sign-restricted identification, FAVAR, and Diebold-Yilmaz connectedness;
@@ -62,7 +62,8 @@ Bayesian VARs; GMM / IV-GMM and IVX predictive regressions; the
 heterogeneous-panel trio (mean-group, CCE-MG, PMG); DFM nowcasting with a ragged
 edge and a news decomposition; MIDAS; realized volatility; extreme-value tails
 and copulas; the Nelson-Siegel term structure; conformal forecast intervals;
-forecast backtesting; and leakage-safe machine learning.
+forecast backtesting; proper scoring rules and calibration tests for density,
+quantile and ensemble forecasts; and leakage-safe machine learning.
 
 Every estimator returns a plain `dict`, and
 [`tsecon.results`](reference/results.md) adds an **opt-in** layer of `dict`

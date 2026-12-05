@@ -45,7 +45,7 @@ Then check what you got:
 ```python
 import tsecon
 print(tsecon.__version__)                                       # 0.11.0
-print(sum(callable(getattr(tsecon, n)) for n in dir(tsecon)     # 206
+print(sum(callable(getattr(tsecon, n)) for n in dir(tsecon)     # 215
           if not n.startswith("_")))
 ```
 
@@ -129,7 +129,7 @@ type checking work out of the box.
 
 ## Learn more
 
-The full documentation — a 15-chapter guide to time series econometrics, model
+The full documentation — a 16-chapter guide to time series econometrics, model
 cards for every estimator family, a worked figure gallery, eight replications
 of published results, a Monte Carlo validation suite, and an honest benchmark
 harness — lives in the [project repository](https://github.com/cacoleman16/tsecon).
